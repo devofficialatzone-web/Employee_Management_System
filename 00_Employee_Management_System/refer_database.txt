@@ -1,0 +1,118 @@
+import mysql.connector
+from tkinter import messagebox
+
+conn = None
+mycursor = None
+
+
+def connect_database():
+    global conn, mycursor
+    try:
+        conn = mysql.connector.connect(
+            host='localhost',
+            user='root',
+            password='root@123'
+        )
+        mycursor = conn.cursor()
+    except mysql.connector.Error:
+        messagebox.showerror(
+            'Error',
+            'Something went wrong.\nPlease start MySQL server and try again.'
+        )
+        return
+
+    try:
+        mycursor.execute('CREATE DATABASE IF NOT EXISTS employee_data')
+        mycursor.execute('USE employee_data')
+        mycursor.execute('''
+            CREATE TABLE IF NOT EXISTS data (
+                Id VARCHAR(20) PRIMARY KEY,
+                Name VARCHAR(50),
+                Phone VARCHAR(15),
+                Role VARCHAR(50),
+                Gender VARCHAR(20),
+                Salary DECIMAL(10,2)
+            )
+        ''')
+    except mysql.connector.Error as e:
+        messagebox.showerror('Database Error', str(e))
+
+
+def insert(id, name, phone, role, gender, salary):
+    try:
+        mycursor.execute(
+            'INSERT INTO data VALUES (%s,%s,%s,%s,%s,%s)',
+            (id, name, phone, role, gender, salary)
+        )
+        conn.commit()
+    except mysql.connector.IntegrityError:
+        messagebox.showerror('Error', 'Employee ID already exists')
+    except mysql.connector.Error as e:
+        messagebox.showerror('Database Error', str(e))
+
+
+def id_exists(id):
+    mycursor.execute('SELECT COUNT(*) FROM data WHERE Id=%s', (id,))
+    result = mycursor.fetchone()
+    return result[0] > 0
+
+
+def fetch_employees():
+    mycursor.execute('SELECT * FROM data')
+    return mycursor.fetchall()
+
+
+def update(id, new_name, new_phone, new_role, new_gender, new_salary):
+    try:
+        mycursor.execute(
+            '''
+            UPDATE data
+            SET Name=%s, Phone=%s, Role=%s, Gender=%s, Salary=%s
+            WHERE Id=%s
+            ''',
+            (new_name, new_phone, new_role, new_gender, new_salary, id)
+        )
+        conn.commit()
+    except mysql.connector.Error as e:
+        messagebox.showerror('Database Error', str(e))
+
+
+def delete(id):
+    try:
+        mycursor.execute('DELETE FROM data WHERE Id=%s', (id,))
+        conn.commit()
+    except mysql.connector.Error as e:
+        messagebox.showerror('Database Error', str(e))
+
+
+def search(option, value):
+    allowed_columns = ['Id', 'Name', 'Phone', 'Role', 'Gender', 'Salary']
+    if option not in allowed_columns:
+        messagebox.showerror('Error', 'Invalid search field')
+        return []
+
+    mycursor.execute(
+        f'SELECT * FROM data WHERE {option}=%s',
+        (value,)
+    )
+    return mycursor.fetchall()
+
+
+def deleteall_records():
+    if messagebox.askyesno(
+        'Confirm Delete',
+        'Are you sure you want to delete ALL records?'
+    ):
+        try:
+            mycursor.execute('TRUNCATE TABLE data')
+            conn.commit()
+        except mysql.connector.Error as e:
+            messagebox.showerror('Database Error', str(e))
+
+
+def close_connection():
+    if conn and conn.is_connected():
+        conn.close()
+
+
+connect_database()
